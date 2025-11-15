@@ -1,0 +1,52 @@
+#!/bin/bash
+# Handler for loveops-notifications queue
+# Reads job JSON from stdin, extracts notification data, calls interface notification endpoint
+
+set -euo pipefail
+
+# Read job JSON from stdin
+job=$(cat)
+
+# Extract payload fields
+channel=$(echo "$job" | jq -r '.payload.channel')
+user_id=$(echo "$job" | jq -r '.payload.user_id')
+template=$(echo "$job" | jq -r '.payload.template')
+data=$(echo "$job" | jq -c '.payload.data // {}')
+
+if [ -z "$user_id" ] || [ "$user_id" = "null" ]; then
+  echo "Error: Missing user_id in job payload" >&2
+  exit 1
+fi
+
+if [ -z "$template" ] || [ "$template" = "null" ]; then
+  echo "Error: Missing template in job payload" >&2
+  exit 1
+fi
+
+# Get views service URL from env or use default
+INTERFACE_URL=${INTERFACE_URL:-http://views:3000}
+
+# Build request payload
+request_payload=$(jq -n \
+  --arg channel "${channel:-in_app}" \
+  --arg userId "$user_id" \
+  --arg template "$template" \
+  --argjson data "$data" \
+  '{channel: $channel, userId: $userId, template: $template, data: $data}')
+
+# POST to interface notifications endpoint
+response=$(curl -sS -w "\n%{http_code}" -X POST \
+  -H "Content-Type: application/json" \
+  -d "$request_payload" \
+  "${INTERFACE_URL}/notifications/send" 2>&1)
+
+http_code=$(echo "$response" | tail -n1)
+body=$(echo "$response" | sed '$d')
+
+if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+  exit 0
+else
+  echo "Error: Interface service returned HTTP $http_code: $body" >&2
+  exit 1
+fi
+

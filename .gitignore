@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Metrics (generated)
+metrics/last_deploy/*.json
+!metrics/last_deploy/.gitkeep
+
+# Build outputs
+dist/
+*.log
+
+# Docker
+.dockerignore
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Repos (submodules) - ignore contents but allow submodule tracking
+# Git submodules are tracked via .gitmodules, so we need to allow the directories
+repos/*
+!repos/.gitkeep
+!repos/.gitmodules
+!repos/loveops-policies
+!repos/loveops-world-model
+!repos/loveops-views
+
+# Queue data (local dev)
+queues/
+/var/queues/
+bin/
+
+# Temporary files
+*.tmp
+*.temp
+

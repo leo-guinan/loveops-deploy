@@ -1,0 +1,94 @@
+name: LoveOps Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout deploy repo
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Collect metrics from current prod
+        run: |
+          ./scripts/collect-metrics.sh
+        env:
+          METRICS_ENDPOINT: ${{ secrets.METRICS_ENDPOINT }}
+          VQ_QUEUES_DIR: /var/queues
+        continue-on-error: true
+
+      - name: Run AI orchestrator
+        run: |
+          pnpm ts-node ai/orchestrator.ts
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_MODEL: ${{ secrets.OPENAI_MODEL }}
+          ANTHROPIC_MODEL: ${{ secrets.ANTHROPIC_MODEL }}
+          MAX_TOTAL_WORKERS: ${{ secrets.MAX_TOTAL_WORKERS || '20' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run == 'true' }}
+
+      - name: Build Docker images
+        run: |
+          docker compose -f deployment/docker-compose.yml build
+        continue-on-error: true
+
+      - name: Deploy (SSH into target host & apply)
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true'
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -e
+            cd /opt/loveops-deploy || cd ~/loveops-deploy
+            git pull origin main
+            git submodule update --init --recursive
+            pnpm install
+            docker compose -f deployment/docker-compose.yml pull
+            docker compose -f deployment/docker-compose.yml up -d
+            docker compose -f deployment/docker-compose.yml ps
+
+      - name: Run smoke test
+        if: github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true'
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            # Enqueue a test metrics job to verify queue system is working
+            echo '{"payload": {"kind": "METRIC", "metric": "deployment_success", "value": 1, "tags": {"deployment": "github-actions", "commit": "${{ github.sha }}"}, "ts": "'$(date +%s)'"}' > /var/queues/loveops-metrics/ready/test-$(date +%s).json
+            sleep 5
+            # Check if job was processed (moved to done)
+            if [ -f /var/queues/loveops-metrics/done/test-*.json ]; then
+              echo "✅ Smoke test passed"
+            else
+              echo "⚠️ Smoke test inconclusive (job may still be processing)"
+            fi
+

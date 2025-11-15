@@ -1,0 +1,79 @@
+#!/bin/bash
+# Handler for loveops-metrics queue
+# Reads job JSON from stdin, writes metrics to metrics/last_deploy/*.json files
+
+set -euo pipefail
+
+# Read job JSON from stdin
+job=$(cat)
+
+# Extract payload fields
+metric=$(echo "$job" | jq -r '.payload.metric')
+value=$(echo "$job" | jq -r '.payload.value')
+tags=$(echo "$job" | jq -c '.payload.tags // {}')
+ts=$(echo "$job" | jq -r '.payload.ts // now')
+
+if [ -z "$metric" ] || [ "$metric" = "null" ]; then
+  echo "Error: Missing metric name in job payload" >&2
+  exit 1
+fi
+
+# Get metrics directory from env or use default
+METRICS_DIR=${METRICS_DIR:-./metrics/last_deploy}
+
+# Ensure metrics directory exists
+mkdir -p "$METRICS_DIR"
+
+# Build metric entry
+metric_entry=$(jq -n \
+  --arg metric "$metric" \
+  --argjson value "$value" \
+  --argjson tags "$tags" \
+  --arg ts "$ts" \
+  '{metric: $metric, value: $value, tags: $tags, ts: $ts}')
+
+# Append to appropriate metrics file based on metric type
+if [[ "$metric" == *"queue"* ]] || [[ "$metric" == *"throughput"* ]] || [[ "$metric" == *"latency"* ]]; then
+  # Queue-related metrics go to queues.json
+  metrics_file="${METRICS_DIR}/queues.json"
+  
+  # Initialize file if it doesn't exist
+  if [ ! -f "$metrics_file" ]; then
+    echo '{"queues": {}}' > "$metrics_file"
+  fi
+  
+  # Extract queue name from tags or metric name
+  queue_name=$(echo "$tags" | jq -r '.queue // "unknown"')
+  
+  # Update queues.json structure
+  jq --arg queue "$queue_name" \
+     --arg metric "$metric" \
+     --argjson value "$value" \
+     --arg ts "$ts" \
+     '.queues[$queue] = (.queues[$queue] // {}) | 
+      .queues[$queue][$metric] = {value: $value, ts: $ts}' \
+     "$metrics_file" > "${metrics_file}.tmp" && mv "${metrics_file}.tmp" "$metrics_file"
+else
+  # Service-related metrics go to services.json
+  metrics_file="${METRICS_DIR}/services.json"
+  
+  # Initialize file if it doesn't exist
+  if [ ! -f "$metrics_file" ]; then
+    echo '{"services": {}}' > "$metrics_file"
+  fi
+  
+  # Extract service name from tags or use default
+  service_name=$(echo "$tags" | jq -r '.service // "unknown"')
+  
+  # Update services.json structure
+  jq --arg service "$service_name" \
+     --arg metric "$metric" \
+     --argjson value "$value" \
+     --arg ts "$ts" \
+     '.services[$service] = (.services[$service] // {}) | 
+      .services[$service][$metric] = {value: $value, ts: $ts}' \
+     "$metrics_file" > "${metrics_file}.tmp" && mv "${metrics_file}.tmp" "$metrics_file"
+fi
+
+exit 0
+

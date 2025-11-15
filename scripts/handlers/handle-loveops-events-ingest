@@ -1,0 +1,36 @@
+#!/bin/bash
+# Handler for loveops-events-ingest queue
+# Reads job JSON from stdin, extracts event, POSTs to world-model ingester
+
+set -euo pipefail
+
+# Read job JSON from stdin
+job=$(cat)
+
+# Extract event from payload
+event=$(echo "$job" | jq -c '.payload.event')
+
+if [ -z "$event" ] || [ "$event" = "null" ]; then
+  echo "Error: Missing or invalid event in job payload" >&2
+  exit 1
+fi
+
+# Get worldmodel URL from env or use default
+WORLDMODEL_URL=${WORLDMODEL_URL:-http://worldmodel:8080}
+
+# POST to world model ingester
+response=$(curl -sS -w "\n%{http_code}" -X POST \
+  -H "Content-Type: application/json" \
+  -d "$event" \
+  "${WORLDMODEL_URL}/events/append" 2>&1)
+
+http_code=$(echo "$response" | tail -n1)
+body=$(echo "$response" | sed '$d')
+
+if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+  exit 0
+else
+  echo "Error: World model returned HTTP $http_code: $body" >&2
+  exit 1
+fi
+

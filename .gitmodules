@@ -1,0 +1,9 @@
+[submodule "repos/loveops-policies"]
+	path = repos/loveops-policies
+	url = https://github.com/leo-guinan/loveops-policies
+[submodule "repos/loveops-world-model"]
+	path = repos/loveops-world-model
+	url = https://github.com/leo-guinan/loveops-world-model
+[submodule "repos/loveops-views"]
+	path = repos/loveops-views
+	url = https://github.com/leo-guinan/loveops-views

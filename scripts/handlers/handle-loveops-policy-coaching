@@ -1,0 +1,48 @@
+#!/bin/bash
+# Handler for loveops-policy-coaching queue
+# Reads job JSON from stdin, extracts match_id and sender_id, calls coaching endpoint
+
+set -euo pipefail
+
+# Read job JSON from stdin
+job=$(cat)
+
+# Extract payload fields
+match_id=$(echo "$job" | jq -r '.payload.match_id')
+sender_id=$(echo "$job" | jq -r '.payload.sender_id')
+
+if [ -z "$match_id" ] || [ "$match_id" = "null" ]; then
+  echo "Error: Missing match_id in job payload" >&2
+  exit 1
+fi
+
+if [ -z "$sender_id" ] || [ "$sender_id" = "null" ]; then
+  echo "Error: Missing sender_id in job payload" >&2
+  exit 1
+fi
+
+# Get policy URL from env or use default
+POLICY_URL=${POLICY_URL:-http://policy:8090}
+
+# Build request payload
+request_payload=$(jq -n \
+  --arg matchId "$match_id" \
+  --arg senderId "$sender_id" \
+  '{matchId: $matchId, senderId: $senderId}')
+
+# POST to policy coaching endpoint
+response=$(curl -sS -w "\n%{http_code}" -X POST \
+  -H "Content-Type: application/json" \
+  -d "$request_payload" \
+  "${POLICY_URL}/coaching/suggest" 2>&1)
+
+http_code=$(echo "$response" | tail -n1)
+body=$(echo "$response" | sed '$d')
+
+if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+  exit 0
+else
+  echo "Error: Policy service returned HTTP $http_code: $body" >&2
+  exit 1
+fi
+

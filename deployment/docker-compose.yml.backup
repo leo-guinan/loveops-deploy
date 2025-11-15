@@ -1,0 +1,309 @@
+version: '3.8'
+
+services:
+  # World Model Service (Rhizome)
+  worldmodel:
+    build:
+      context: ./repos/loveops-world-model
+      dockerfile: Dockerfile
+    image: ${DOCKER_REGISTRY:-loveops}/world-model:latest
+    container_name: loveops-worldmodel
+    ports:
+      - "8080:8080"
+    environment:
+      - RHIZOME_DATA_DIR=/data/rhizome
+      - LOG_LEVEL=info
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-events-ingest
+    command: ["vq", "worker", "--queue", "loveops-events-ingest", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-events-ingest", "--workers", "2", "--batch", "100", "--vis-timeout", "120s", "--max-retries", "5"]
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-events-ingest
+    command: ["vq", "worker", "--queue", "loveops-events-ingest", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-events-ingest", "--workers", "2", "--batch", "100", "--vis-timeout", "120s", "--max-retries", "5"]
+  vq-worker-events-ingest:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-events-ingest
+    command: ["vq", "worker", "--queue", "loveops-events-ingest", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-events-ingest", "--workers", "2", "--batch", "100", "--vis-timeout", "120s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-policy-matching:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-policy-matching
+    command: ["vq", "worker", "--queue", "loveops-policy-matching", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-policy-matching", "--workers", "4", "--batch", "50", "--vis-timeout", "300s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-policy-coaching:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-policy-coaching
+    command: ["vq", "worker", "--queue", "loveops-policy-coaching", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-policy-coaching", "--workers", "2", "--batch", "20", "--vis-timeout", "300s", "--max-retries", "3"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-notifications:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-notifications
+    command: ["vq", "worker", "--queue", "loveops-notifications", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-notifications", "--workers", "1", "--batch", "50", "--vis-timeout", "60s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-metrics:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-metrics
+    command: ["vq", "worker", "--queue", "loveops-metrics", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-metrics", "--workers", "1", "--batch", "100", "--vis-timeout", "60s", "--max-retries", "1"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-policy-matching:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-policy-matching
+    command: ["vq", "worker", "--queue", "loveops-policy-matching", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-policy-matching", "--workers", "4", "--batch", "50", "--vis-timeout", "300s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-policy-coaching:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-policy-coaching
+    command: ["vq", "worker", "--queue", "loveops-policy-coaching", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-policy-coaching", "--workers", "2", "--batch", "20", "--vis-timeout", "300s", "--max-retries", "3"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-notifications:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-notifications
+    command: ["vq", "worker", "--queue", "loveops-notifications", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-notifications", "--workers", "1", "--batch", "50", "--vis-timeout", "60s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-metrics:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-metrics
+    command: ["vq", "worker", "--queue", "loveops-metrics", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-metrics", "--workers", "1", "--batch", "100", "--vis-timeout", "60s", "--max-retries", "1"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-policy-matching:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-policy-matching
+    command: ["vq", "worker", "--queue", "loveops-policy-matching", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-policy-matching", "--workers", "4", "--batch", "50", "--vis-timeout", "300s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-policy-coaching:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-policy-coaching
+    command: ["vq", "worker", "--queue", "loveops-policy-coaching", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-policy-coaching", "--workers", "2", "--batch", "20", "--vis-timeout", "300s", "--max-retries", "3"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-notifications:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-notifications
+    command: ["vq", "worker", "--queue", "loveops-notifications", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-notifications", "--workers", "1", "--batch", "50", "--vis-timeout", "60s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+  vq-worker-metrics:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-metrics
+    command: ["vq", "worker", "--queue", "loveops-metrics", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-metrics", "--workers", "1", "--batch", "100", "--vis-timeout", "60s", "--max-retries", "1"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+    volumes:
+      - worldmodel-data:/data
+    networks:
+      - loveops-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Policy Service
+  policy:
+    build:
+      context: ./repos/loveops-policies
+      dockerfile: Dockerfile
+    image: ${DOCKER_REGISTRY:-loveops}/policy:latest
+    container_name: loveops-policy
+    ports:
+      - "8090:8090"
+    environment:
+      - WORLDMODEL_URL=http://worldmodel:8080
+      - LOG_LEVEL=info
+    networks:
+      - loveops-network
+    depends_on:
+      - worldmodel
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Views Service (API/UI)
+  views:
+    build:
+      context: ./repos/loveops-views
+      dockerfile: Dockerfile
+    image: ${DOCKER_REGISTRY:-loveops}/views:latest
+    container_name: loveops-views
+    ports:
+      - "3000:3000"
+    environment:
+      - WORLDMODEL_URL=http://worldmodel:8080
+      - POLICY_URL=http://policy:8090
+      - VQ_QUEUES_DIR=/var/queues
+      - LOG_LEVEL=info
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+    networks:
+      - loveops-network
+    depends_on:
+      - worldmodel
+      - policy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # VibeQueue Workers (one per queue)
+  vq-worker-events-ingest:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-events-ingest
+    command: ["vq", "worker", "--queue", "loveops-events-ingest", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-events-ingest", "--workers", "2", "--batch", "100", "--vis-timeout", "120s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    depends_on:
+      - worldmodel
+    restart: unless-stopped
+
+  vq-worker-policy-matching:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-policy-matching
+    command: ["vq", "worker", "--queue", "loveops-policy-matching", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-policy-matching", "--workers", "4", "--batch", "50", "--vis-timeout", "300s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    depends_on:
+      - policy
+    restart: unless-stopped
+
+  vq-worker-policy-coaching:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-policy-coaching
+    command: ["vq", "worker", "--queue", "loveops-policy-coaching", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-policy-coaching", "--workers", "2", "--batch", "20", "--vis-timeout", "300s", "--max-retries", "3"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    depends_on:
+      - policy
+    restart: unless-stopped
+
+  vq-worker-notifications:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-notifications
+    command: ["vq", "worker", "--queue", "loveops-notifications", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-notifications", "--workers", "1", "--batch", "50", "--vis-timeout", "60s", "--max-retries", "5"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+    networks:
+      - loveops-network
+    depends_on:
+      - views
+    restart: unless-stopped
+
+  vq-worker-metrics:
+    image: ${DOCKER_REGISTRY:-loveops}/vq-worker:latest
+    container_name: loveops-vq-metrics
+    command: ["vq", "worker", "--queue", "loveops-metrics", "--base-path", "/var/queues", "--handler", "/usr/local/bin/handle-loveops-metrics", "--workers", "1", "--batch", "100", "--vis-timeout", "60s", "--max-retries", "1"]
+    volumes:
+      - ${VQ_QUEUES_DIR:-./queues}:/var/queues
+      - ./scripts/handlers:/usr/local/bin:ro
+      - ./metrics:/metrics:rw
+    networks:
+      - loveops-network
+    restart: unless-stopped
+
+volumes:
+  worldmodel-data:
+
+networks:
+  loveops-network:
+    driver: bridge
+

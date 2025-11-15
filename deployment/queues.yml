@@ -1,0 +1,55 @@
+# Declarative queue configuration for LoveOps
+# This file is read by the AI orchestrator and can be modified automatically
+# based on metrics from the last deployment.
+
+queues:
+  - name: loveops-events-ingest
+    base_path: /var/queues/loveops-events-ingest
+    handler: /usr/local/bin/handle-loveops-events-ingest
+    workers:
+      count: 2
+      max_jobs: 500
+      batch: 100
+      vis_timeout: 120s
+      max_retries: 5
+
+  - name: loveops-policy-matching
+    base_path: /var/queues/loveops-policy-matching
+    handler: /usr/local/bin/handle-loveops-policy-matching
+    workers:
+      count: 4
+      max_jobs: 500
+      batch: 50
+      vis_timeout: 300s
+      max_retries: 5
+
+  - name: loveops-policy-coaching
+    base_path: /var/queues/loveops-policy-coaching
+    handler: /usr/local/bin/handle-loveops-policy-coaching
+    workers:
+      count: 2
+      max_jobs: 200
+      batch: 20
+      vis_timeout: 300s
+      max_retries: 3
+
+  - name: loveops-notifications
+    base_path: /var/queues/loveops-notifications
+    handler: /usr/local/bin/handle-loveops-notifications
+    workers:
+      count: 1
+      max_jobs: 200
+      batch: 50
+      vis_timeout: 60s
+      max_retries: 5
+
+  - name: loveops-metrics
+    base_path: /var/queues/loveops-metrics
+    handler: /usr/local/bin/handle-loveops-metrics
+    workers:
+      count: 1
+      max_jobs: 100
+      batch: 100
+      vis_timeout: 60s
+      max_retries: 1
+

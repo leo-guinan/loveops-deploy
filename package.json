@@ -1,0 +1,35 @@
+{
+  "name": "loveops-deploy",
+  "version": "1.0.0",
+  "description": "Orchestration + VibeQueue wiring + AI-driven deployment pipeline for LoveOps",
+  "scripts": {
+    "generate-config": "ts-node --transpile-only scripts/generate-config.ts",
+    "orchestrate": "ts-node --transpile-only ai/orchestrator.ts",
+    "collect-metrics": "./scripts/collect-metrics.sh",
+    "apply-config": "./scripts/apply-config.sh",
+    "bootstrap": "./scripts/bootstrap.sh"
+  },
+  "keywords": [
+    "deployment",
+    "orchestration",
+    "queue",
+    "ai"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "openai": "^4.20.0",
+    "@anthropic-ai/sdk": "^0.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/js-yaml": "^4.0.9",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "packageManager": "pnpm@8.15.9+sha512.499434c9d8fdd1a2794ebf4552b3b25c0a633abcee5bb15e7b5de90f32f47b513aca98cd5cfd001c31f0db454bc3804edccd578501e4ca293a6816166bbd9f81"
+}

@@ -1,0 +1,43 @@
+#!/bin/bash
+# Handler for loveops-policy-matching queue
+# Reads job JSON from stdin, extracts user_id and limit, calls policy matching endpoint
+
+set -euo pipefail
+
+# Read job JSON from stdin
+job=$(cat)
+
+# Extract payload fields
+user_id=$(echo "$job" | jq -r '.payload.user_id')
+limit=$(echo "$job" | jq -r '.payload.limit // 5')
+
+if [ -z "$user_id" ] || [ "$user_id" = "null" ]; then
+  echo "Error: Missing user_id in job payload" >&2
+  exit 1
+fi
+
+# Get policy URL from env or use default
+POLICY_URL=${POLICY_URL:-http://policy:8090}
+
+# Build request payload
+request_payload=$(jq -n \
+  --arg userId "$user_id" \
+  --argjson limit "$limit" \
+  '{userId: $userId, limit: $limit}')
+
+# POST to policy matching endpoint
+response=$(curl -sS -w "\n%{http_code}" -X POST \
+  -H "Content-Type: application/json" \
+  -d "$request_payload" \
+  "${POLICY_URL}/matching/run" 2>&1)
+
+http_code=$(echo "$response" | tail -n1)
+body=$(echo "$response" | sed '$d')
+
+if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
+  exit 0
+else
+  echo "Error: Policy service returned HTTP $http_code: $body" >&2
+  exit 1
+fi
+
